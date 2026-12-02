@@ -10,6 +10,40 @@ from sqlglot.tokens import TokenType
 
 FRACTIONAL_SECONDS_RE = re.compile(r":\d+\.(\d+)")
 
+# Trino aggregate functions without a dedicated expression; parsing them as AnonymousAggFunc
+# keeps them recognizable as aggregates. https://trino.io/docs/current/functions/aggregate.html
+ANONYMOUS_AGGREGATES = (
+    "APPROX_MOST_FREQUENT",
+    "APPROX_SET",
+    "CHECKSUM",
+    "CONVEX_HULL_AGG",
+    "EVALUATE_CLASSIFIER_PREDICTIONS",
+    "EVERY",
+    "GEOMETRIC_MEAN",
+    "GEOMETRY_COLLECT_AGG",
+    "GEOMETRY_UNION_AGG",
+    "HISTOGRAM",
+    "LEARN_CLASSIFIER",
+    "LEARN_LIBSVM_CLASSIFIER",
+    "LEARN_LIBSVM_REGRESSOR",
+    "LEARN_REGRESSOR",
+    "MAKE_SET_DIGEST",
+    "MAP_AGG",
+    "MAP_UNION",
+    "MERGE",
+    "MERGE_SET_DIGEST",
+    "MULTIMAP_AGG",
+    "NUMERIC_HISTOGRAM",
+    "QDIGEST_AGG",
+    "REDUCE_AGG",
+    "SPATIAL_PARTITIONING",
+    "TDIGEST_AGG",
+)
+
+
+def _build_anonymous_agg(name: str) -> t.Callable[[list], exp.AnonymousAggFunc]:
+    return lambda args: exp.AnonymousAggFunc(this=name, expressions=args)
+
 
 class TrinoParser(PrestoParser):
     STRING_AGG_DEFAULT_SEPARATOR = ""
@@ -51,6 +85,7 @@ class TrinoParser(PrestoParser):
             else _build_approx_percentile(args)
         ),
         "VERSION": exp.CurrentVersion.from_arg_list,
+        **{name: _build_anonymous_agg(name) for name in ANONYMOUS_AGGREGATES},
     }
 
     FUNCTION_PARSERS = {
