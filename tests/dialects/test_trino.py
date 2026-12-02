@@ -8,6 +8,20 @@ from tests.dialects.test_dialect import Validator
 class TestTrino(Validator):
     dialect = "trino"
 
+    def test_anonymous_aggregates(self):
+        from sqlglot.parsers.trino import ANONYMOUS_AGGREGATES
+
+        for name in ANONYMOUS_AGGREGATES:
+            with self.subTest(name):
+                self.validate_identity(f"SELECT {name}(x) FROM t").selects[0].assert_is(
+                    exp.AnonymousAggFunc
+                )
+
+        self.validate_identity(
+            "SELECT REDUCE_AGG(x, 0, (a, b) -> a + b, (a, b) -> a + b) FROM t"
+        ).selects[0].assert_is(exp.AnonymousAggFunc)
+        self.validate_identity("SELECT map_agg(k, v) FROM t", "SELECT MAP_AGG(k, v) FROM t")
+
     def test_reserved_keyword_identifiers(self):
         for name in ("current_date", "CURRENT_USER", "unnest", "listagg", "json_serialize"):
             with self.subTest(name=name):
